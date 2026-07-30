@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C.P. Company - Authenticity Verification</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* Container Utama */
+    .page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100vh;
+      padding: 20px 0;
+      transition: opacity 0.5s ease;
+    }
+
+    /* Header / Logo */
+    .logo-container {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .logo-text {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* Image Banner C.P. Company */
+    .banner-container {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      max-width: 500px;
+    }
+
+    .banner-img {
+      width: 48%;
+      height: 280px;
+      object-fit: cover;
+      background-color: #222;
+      border-radius: 4px;
+    }
+
+    /* Content Area */
+    .content-area {
+      text-align: center;
+      padding: 0 25px;
+      max-width: 450px;
+    }
+
+    .welcome-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      color: #ccc;
+    }
+
+    .welcome-desc {
+      font-size: 13px;
+      color: #aaa;
+      line-height: 1.5;
+      margin-bottom: 30px;
+    }
+
+    /* Button */
+    .btn-verify {
+      width: 100%;
+      background-color: #ffffff;
+      color: #000000;
+      border: none;
+      padding: 16px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color 0.3s ease;
+    }
+
+    .btn-verify:active {
+      background-color: #ddd;
+    }
+
+    /* Screen Loading & Result Canvas */
+    #verify-screen {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #ffffff;
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    /* Animasi Gradient Hasil */
+    .result-bg {
+      animation: bgGlow 1.5s forwards ease-in-out;
+    }
+
+    @keyframes bgGlow {
+      0% {
+        background-color: #ffffff;
+      }
+      100% {
+        background-color: #8dae84;
+        background: linear-gradient(180deg, #6c9162 0%, #b8c874 100%);
+      }
+    }
+
+    .result-text {
+      opacity: 0;
+      text-align: center;
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 400;
+      letter-spacing: 1px;
+      transition: opacity 1s ease;
+      z-index: 1000;
+    }
+
+    .result-logo {
+      opacity: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #ffffff;
+      margin-bottom: 15px;
+      transition: opacity 1s ease;
+      z-index: 1000;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Landing Page -->
+  <div class="page" id="main-page">
+    <div class="logo-container">
+      <div class="logo-text">C.P. COMPANY</div>
+    </div>
+
+    <div class="banner-container">
+      <img src="https://images.unsplash.com/photo-1544441893-675973e31985?w=500&auto=format&fit=crop&q=60" alt="Model 1" class="banner-img">
+      <img src="https://images.unsplash.com/photo-1516257984-b1b4d707412e?w=500&auto=format&fit=crop&q=60" alt="Model 2" class="banner-img">
+    </div>
+
+    <div class="content-area">
+      <h2 class="welcome-title">WELCOME</h2>
+      <p class="welcome-desc">You are about to verify the authenticity of your product and enjoy your exclusive experience.</p>
+      <button class="btn-verify" id="checkBtn">CHECK AUTHENTICITY</button>
+    </div>
+  </div>
+
+  <!-- Loading & Result Screen -->
+  <div id="verify-screen">
+    <canvas id="particleCanvas"></canvas>
+    <div class="result-logo" id="resLogo">C.P. COMPANY</div>
+    <div class="result-text" id="resText">Authentic</div>
+  </div>
+
+  <script>
+    const checkBtn = document.getElementById('checkBtn');
+    const mainPage = document.getElementById('main-page');
+    const verifyScreen = document.getElementById('verify-screen');
+    const resLogo = document.getElementById('resLogo');
+    const resText = document.getElementById('resText');
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let particles = [];
+    let animationFrame;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Kelas untuk efek partikel/titik-titik
+    class Particle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = Math.random() * 3 + 1;
+        this.maxRadius = Math.random() * 180 + 100;
+        this.color = Math.random() > 0.5 ? '#8ea873' : '#a3ba7d';
+        this.speed = Math.random() * 4 + 2;
+        this.alpha = 1;
+      }
+
+      update() {
+        this.radius += this.speed;
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      particles.forEach((p) => {
+        p.update();
+        p.draw();
+      });
+
+      if (particles.length > 0 && particles[0].radius < particles[0].maxRadius) {
+        animationFrame = requestAnimationFrame(animateParticles);
+      } else {
+        verifyScreen.classList.add('result-bg');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        resLogo.style.opacity = '1';
+        resText.style.opacity = '1';
+      }
+    }
+
+    checkBtn.addEventListener('click', () => {
+      mainPage.style.display = 'none';
+      verifyScreen.style.display = 'flex';
+      resizeCanvas();
+
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+
+      for (let i = 0; i < 60; i++) {
+        setTimeout(() => {
+          particles.push(new Particle(
+            centerX + (Math.random() - 0.5) * 100,
+            centerY + (Math.random() - 0.5) * 100
+          ));
+          if (i === 0) animateParticles();
+        }, i * 30);
+      }
+    });
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C.P. Company - Authenticity Verification</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* Container Utama */
+    .page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100vh;
+      padding: 20px 0;
+      transition: opacity 0.5s ease;
+    }
+
+    /* Header / Logo */
+    .logo-container {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .logo-text {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* Image Banner C.P. Company */
+    .banner-container {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      max-width: 500px;
+    }
+
+    .banner-img {
+      width: 48%;
+      height: 280px;
+      object-fit: cover;
+      background-color: #222;
+      border-radius: 4px;
+    }
+
+    /* Content Area */
+    .content-area {
+      text-align: center;
+      padding: 0 25px;
+      max-width: 450px;
+    }
+
+    .welcome-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      color: #ccc;
+    }
+
+    .welcome-desc {
+      font-size: 13px;
+      color: #aaa;
+      line-height: 1.5;
+      margin-bottom: 30px;
+    }
+
+    /* Button */
+    .btn-verify {
+      width: 100%;
+      background-color: #ffffff;
+      color: #000000;
+      border: none;
+      padding: 16px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color 0.3s ease;
+    }
+
+    .btn-verify:active {
+      background-color: #ddd;
+    }
+
+    /* Screen Loading & Result Canvas */
+    #verify-screen {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #ffffff;
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    /* Animasi Gradient Hasil */
+    .result-bg {
+      animation: bgGlow 1.5s forwards ease-in-out;
+    }
+
+    @keyframes bgGlow {
+      0% {
+        background-color: #ffffff;
+      }
+      100% {
+        background-color: #8dae84;
+        background: linear-gradient(180deg, #6c9162 0%, #b8c874 100%);
+      }
+    }
+
+    .result-text {
+      opacity: 0;
+      text-align: center;
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 400;
+      letter-spacing: 1px;
+      transition: opacity 1s ease;
+      z-index: 1000;
+    }
+
+    .result-logo {
+      opacity: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #ffffff;
+      margin-bottom: 15px;
+      transition: opacity 1s ease;
+      z-index: 1000;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Landing Page -->
+  <div class="page" id="main-page">
+    <div class="logo-container">
+      <div class="logo-text">C.P. COMPANY</div>
+    </div>
+
+    <div class="banner-container">
+      <img src="https://images.unsplash.com/photo-1544441893-675973e31985?w=500&auto=format&fit=crop&q=60" alt="Model 1" class="banner-img">
+      <img src="https://images.unsplash.com/photo-1516257984-b1b4d707412e?w=500&auto=format&fit=crop&q=60" alt="Model 2" class="banner-img">
+    </div>
+
+    <div class="content-area">
+      <h2 class="welcome-title">WELCOME</h2>
+      <p class="welcome-desc">You are about to verify the authenticity of your product and enjoy your exclusive experience.</p>
+      <button class="btn-verify" id="checkBtn">CHECK AUTHENTICITY</button>
+    </div>
+  </div>
+
+  <!-- Loading & Result Screen -->
+  <div id="verify-screen">
+    <canvas id="particleCanvas"></canvas>
+    <div class="result-logo" id="resLogo">C.P. COMPANY</div>
+    <div class="result-text" id="resText">Authentic</div>
+  </div>
+
+  <script>
+    const checkBtn = document.getElementById('checkBtn');
+    const mainPage = document.getElementById('main-page');
+    const verifyScreen = document.getElementById('verify-screen');
+    const resLogo = document.getElementById('resLogo');
+    const resText = document.getElementById('resText');
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let particles = [];
+    let animationFrame;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Kelas untuk efek partikel/titik-titik
+    class Particle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = Math.random() * 3 + 1;
+        this.maxRadius = Math.random() * 180 + 100;
+        this.color = Math.random() > 0.5 ? '#8ea873' : '#a3ba7d';
+        this.speed = Math.random() * 4 + 2;
+        this.alpha = 1;
+      }
+
+      update() {
+        this.radius += this.speed;
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      particles.forEach((p) => {
+        p.update();
+        p.draw();
+      });
+
+      if (particles.length > 0 && particles[0].radius < particles[0].maxRadius) {
+        animationFrame = requestAnimationFrame(animateParticles);
+      } else {
+        verifyScreen.classList.add('result-bg');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        resLogo.style.opacity = '1';
+        resText.style.opacity = '1';
+      }
+    }
+
+    checkBtn.addEventListener('click', () => {
+      mainPage.style.display = 'none';
+      verifyScreen.style.display = 'flex';
+      resizeCanvas();
+
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+
+      for (let i = 0; i < 60; i++) {
+        setTimeout(() => {
+          particles.push(new Particle(
+            centerX + (Math.random() - 0.5) * 100,
+            centerY + (Math.random() - 0.5) * 100
+          ));
+          if (i === 0) animateParticles();
+        }, i * 30);
+      }
+    });
+  </script>
+</body>
+</html>
